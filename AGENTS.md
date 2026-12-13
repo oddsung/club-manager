@@ -5,8 +5,10 @@
 
 ## 프로젝트 개요
 - 이름: club-manager (운동 동호회 관리 프로그램)
-- 단계: 파일럿 — 에이전트 관리 환경(신뢰 레이어) 검증용
+- 단계: 파일럿 — 에이전트 관리 환경(신뢰 레이어) 검증용. 현재 3.6단계 M3 화면 검증
 - 스택: TypeScript (Node 22), 테스트 Vitest, 린트 ESLint(typescript-eslint), 타입검사 tsc
+- 화면: React + Vite (`web/`), 화면 자동 테스트 Playwright (`e2e/`). 도메인 로직은 `src/`, 화면은 `src/`를 import 해서 씀
+- 처음 한 번: `npx playwright install chromium` (화면 테스트용 브라우저 설치)
 - 의존성 설치: `npm ci` (새 패키지 추가는 사람 승인 필요)
 - 개발 PC는 Windows(PowerShell)입니다. 명령은 OS 공통인 npm 스크립트를 사용하고, bash 전용 문법·`make` 에 의존하지 않습니다.
 - 상세 요구사항은 `docs/requirements.md`에 누적 기록합니다. 기록되지 않은 요구사항을 추측해서 구현하지 마세요.
@@ -15,6 +17,9 @@
 - 작업 완료 = `npm run check` 가 로컬에서 통과하는 상태입니다.
 - `npm run check` 를 실행하지 않았거나 실패한 상태에서 "완료"라고 보고하지 마세요.
 - 새 기능에는 반드시 테스트를 함께 추가합니다. 테스트 없는 기능 추가는 미완료로 봅니다.
+- **화면(`web/`)을 바꾸면 `e2e/`에 화면 자동 테스트를 함께 추가합니다.** 사용자가 하는 입력·클릭을 그대로 테스트로 씁니다.
+  `npm run check` 가 데스크톱과 휴대폰 크기 두 가지로 실행하고, CI는 스크린샷을 PR 검사 결과(Artifacts)에 남깁니다.
+- 화면 테스트는 텍스트·역할(`getByRole`, `getByLabel`)로 요소를 찾고, 고정 대기(`waitForTimeout`)를 쓰지 않습니다.
 
 ## 작업 방식
 - `main` 브랜치에 직접 커밋하지 않습니다. 작업마다 `agent/<짧은-설명>` 브랜치를 만들고 PR로 올립니다.
@@ -25,7 +30,7 @@
 - 버그 수정은 먼저 실패하는 테스트로 재현한 뒤 고칩니다.
 
 ## 팀 작업 (코디네이터 + 팀원)
-- **코디네이터(리드)는 코드를 쓰지 않습니다.** `src/`, `tests/` 를 직접 수정하지 않고, 계획·분배·통합 점검·보고만 합니다.
+- **코디네이터(리드)는 코드를 쓰지 않습니다.** `src/`, `tests/`, `web/`, `e2e/` 를 직접 수정하지 않고, 계획·분배·통합 점검·보고만 합니다.
   코디네이터가 수정해도 되는 파일은 `docs/` 뿐입니다.
 - **팀원은 각자 자기 worktree에서만 작업합니다.** 시작할 때 아래처럼 만듭니다.
   ```
@@ -44,7 +49,7 @@
   | push | `git -C .worktrees/<이름> push -u origin agent/<이름>` |
   | PR 생성 | `gh pr create --base main --head agent/<이름> --title "..." --body "..."` |
 
-- 파일 수정은 `.worktrees/<이름>/src/...`, `.worktrees/<이름>/tests/...` 경로로 합니다.
+- 파일 수정은 `.worktrees/<이름>/src/...`, `.worktrees/<이름>/tests/...`, `.worktrees/<이름>/web/...`, `.worktrees/<이름>/e2e/...` 경로로 합니다.
 - 위 표에 없는 명령이 꼭 필요하면 실행하지 말고 먼저 코디네이터에게 메시지로 알립니다. 코디네이터는 사람에게 보고합니다.
 - 팀원은 배정된 파일만 만들고 고칩니다. 다른 팀원 파일, `src/index.ts`, `docs/` 는 수정하지 않습니다.
   모호한 점은 직접 문서에 쓰지 말고 코디네이터에게 메시지로 보냅니다. 코디네이터가 `docs/requirements.md` "논의 중"에 모아 기록합니다.
@@ -80,3 +85,6 @@
 | 린트만 | `npm run lint` |
 | 타입 검사만 | `npm run typecheck` |
 | 안전 검사만 | `npm run guards` |
+| 화면 빌드 | `npm run build` |
+| 화면 자동 테스트 | `npm run e2e` |
+| 화면 띄워 보기 | `npm run dev` |

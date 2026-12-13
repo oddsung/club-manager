@@ -39,14 +39,14 @@ function scan(dirs, pattern, label) {
 
 // 2) 흔한 비밀값 패턴
 scan(
-  ["src", "tests"],
+  ["src", "tests", "web", "e2e"],
   /(sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----)/,
   "비밀값으로 보이는 문자열이 있습니다:",
 );
 
 // 3) 테스트 건너뛰기(skip/only) — 테스트를 꺼서 통과시키는 것을 막음
 scan(
-  ["tests"],
+  ["tests", "e2e"],
   /(\.skip\(|\.only\(|\bxit\(|\bxdescribe\()/,
   "테스트 skip/only 표시가 있습니다 (docs/lessons.md에 사유를 남기고 사람이 승인해야 함):",
 );

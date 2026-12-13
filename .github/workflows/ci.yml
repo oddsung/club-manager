@@ -20,8 +20,20 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: 화면 테스트용 브라우저 설치
+        run: npx playwright install --with-deps chromium
       - name: npm run check
         run: npm run check
+      - name: 화면 스크린샷·리포트 보관 (PR Checks → Artifacts)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-${{ github.run_number }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
+          if-no-files-found: ignore
       - name: PR 크기 검사
         if: github.event_name == 'pull_request'
         run: node scripts/check-pr-size.mjs origin/${{ github.base_ref }}

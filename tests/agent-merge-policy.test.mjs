@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { assignedFiles, evaluate, isTaskStatusOnly } from "../scripts/agent-merge-policy.mjs";
+import { UI_NEEDS_HUMAN, assignedFiles, evaluate, isTaskStatusOnly } from "../scripts/agent-merge-policy.mjs";
 
 const TASK = `
 | 팀원 | 다룰 Qn | 고칠 파일 (이 파일만) |
 |---|---|---|
 | \`fix-dues\` | Q10 | \`src/dues.ts\`, \`tests/dues.edge.test.ts\` |
 | \`fix-attendance\` | Q13 | \`src/attendance.ts\`, \`tests/attendance.edge.test.ts\` |
+| \`ui-members\` | M3 | \`web/src/Members.tsx\`, \`e2e/members.spec.ts\` |
 `;
 const pr = (head = "agent/fix-dues", extra = {}) => ({ state: "open", draft: false, base: "main", head, headSha: "abc1234", ...extra });
 const green = [{ name: "check", status: "completed", conclusion: "success" }];
@@ -92,5 +93,32 @@ describe("리드 자동 머지 정책 (scripts/agent-merge-policy.mjs)", () => {
     expect(isTaskStatusOnly(newTask)).toBe(false);
     expect(evaluate(pr("agent/task-006-result"), [statusOnly, f("docs/progress.md")], green, [TASK]).ok).toBe(true);
     expect(failed(evaluate(pr("agent/task-006-result"), [contentToo], green, [TASK]))).toContain("결정 문서 없음");
+  });
+
+  it("화면(web/)을 바꾸면 E2E(e2e/) 변경이 함께 있어야 한다", () => {
+    const v = evaluate(pr("agent/ui-members"), [f("web/src/Members.tsx", 80, 0, "added")], green, [TASK]);
+    expect(failed(v)).toContain("P5 화면이면 E2E 동반");
+  });
+
+  it("화면 변경 PR은 초기 정책상 사람이 머지한다", () => {
+    expect(UI_NEEDS_HUMAN).toBe(true);
+    const v = evaluate(pr("agent/ui-members"), [f("web/src/Members.tsx", 80, 0, "added"), f("e2e/members.spec.ts", 30, 0, "added")], green, [TASK]);
+    expect(failed(v)).toEqual(["화면 변경은 사람 확인"]);
+  });
+
+  it("화면 배정 파일 밖을 바꾸면 보류", () => {
+    const v = evaluate(pr("agent/ui-members"), [f("web/src/App.tsx", 5, 1), f("e2e/members.spec.ts", 30, 0, "added")], green, [TASK]);
+    expect(failed(v)).toContain("P3 배정 파일만");
+  });
+
+  it("기존 E2E 테스트를 고치면 보류", () => {
+    const v = evaluate(pr("agent/ui-members"), [f("web/src/Members.tsx", 10, 0), f("e2e/members.spec.ts", 3, 4)], green, [TASK]);
+    expect(failed(v)).toContain("기존 테스트 수정·삭제 없음");
+  });
+
+  it("Vite·Playwright 설정 파일은 사람 전용", () => {
+    for (const name of ["vite.config.ts", "playwright.config.ts"]) {
+      expect(failed(evaluate(pr("agent/ui-members"), [f(name)], green, [TASK])), name).toContain("사람 전용 파일 없음");
+    }
   });
 });
