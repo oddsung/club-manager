@@ -22,8 +22,16 @@ node scripts/agent-merge.mjs <PR 번호> --dry-run  # 검사만
 | P3 배정 파일만 | `main`의 `docs/tasks/` 배정 표에서 브랜치 이름(`agent/<팀원>`)과 같은 팀원 줄의 파일 안에서만 변경 |
 | P4 | `src/`를 바꾸면 `tests/` 변경도 있어야 함 |
 | 기존 테스트 | 기존 테스트 파일은 **추가만** 허용 (수정·삭제가 있으면 사람) |
-| 사람 전용 파일 | `.claude/`, `.github/`, `scripts/`, `AGENTS.md`, `CLAUDE.md`, `package*.json`, 설정 파일 → 사람 |
+| P5 | `web/`(화면)을 바꾸면 `e2e/`(화면 자동 테스트) 변경도 있어야 함 |
+| 화면 변경 | **`web/`·`e2e/`를 바꾼 PR은 사람이 CI 스크린샷을 보고 머지** (3.6단계 초기 정책, 아래 참고) |
+| 사람 전용 파일 | `.claude/`, `.github/`, `scripts/`, `AGENTS.md`, `CLAUDE.md`, `package*.json`, 설정 파일(`vite.config.ts`, `playwright.config.ts` 포함) → 사람 |
 | 결정 문서 | `docs/` 중 `progress.md`, `lessons.md`, **TASK 지시서의 `> 상태:` 줄만 바꾼 변경** 외(요구사항, 정책, 로드맵, TASK 내용, 매니저 지침) → 사람 |
+
+## 화면 변경 PR (3.6단계, 2026-12-13 사람 결정)
+- 화면은 테스트가 통과해도 깨져 보일 수 있어서, 처음에는 **사람이 스크린샷을 보고 머지**합니다.
+- 스크린샷 보는 곳: PR → Checks → CI 실행 → Artifacts의 `screenshots-<번호>` (데스크톱·휴대폰 크기)
+- 리드는 화면 PR을 스크립트로 검사만 하고(`--dry-run`), 결과와 PR 번호를 사람에게 보고합니다
+- **전환 조건**: 화면 PR이 연속 3건 사람 수정 요청 없이 머지되면, 사람 결정으로 `scripts/agent-merge-policy.mjs`의 `UI_NEEDS_HUMAN` 을 `false` 로 바꿔 리드 자동 머지로 넘깁니다
 
 ## 리드가 머지 전에 스스로 확인하고 보고서에 적는 조건 (기계 검사 불가)
 1. 병렬 작업이면, 같은 사이클 PR을 모두 합친 통합 worktree에서 `npm run check` 통과

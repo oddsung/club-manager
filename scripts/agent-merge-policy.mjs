@@ -4,6 +4,12 @@
 export const SIZE_LIMIT = 500;
 
 /** 리드가 머지해도 되는 docs 파일 (결정이 없는 기록) */
+/**
+ * 화면 변경 = web/ 또는 e2e/ 를 바꾼 PR. 3.6단계 초기에는 사람이 화면(스크린샷)을 보고 머지한다.
+ * E2E가 안정되면 사람 결정으로 false 로 바꿔 리드 자동 머지로 전환한다 (docs/merge-policy.md).
+ */
+export const UI_NEEDS_HUMAN = true;
+
 const LEAD_DOCS = new Set(["docs/progress.md", "docs/lessons.md"]);
 
 /**
@@ -27,6 +33,8 @@ const HUMAN_ONLY = [
   /^eslint\.config\.js$/,
   /^tsconfig\.json$/,
   /^vitest\.config\.ts$/,
+  /^vite\.config\.ts$/,
+  /^playwright\.config\.ts$/,
 ];
 
 /**
@@ -38,7 +46,7 @@ export function assignedFiles(teammate, taskTexts) {
   for (const text of taskTexts) {
     for (const line of text.split(/\r?\n/)) {
       if (!line.trim().startsWith("|") || !line.includes(`\`${teammate}\``)) continue;
-      for (const m of line.matchAll(/`((?:src|tests)\/[^`]+)`/g)) files.add(m[1]);
+      for (const m of line.matchAll(/`((?:src|tests|web|e2e)\/[^`]+)`/g)) files.add(m[1]);
     }
   }
   return files;
@@ -66,17 +74,17 @@ export function evaluate(pr, files, checks, taskTexts) {
   const human = files.filter((f) => HUMAN_ONLY.some((re) => re.test(f.filename)));
   add("사람 전용 파일 없음", human.length === 0, human.length ? human.map((f) => f.filename).join(", ") : "없음");
 
-  const code = files.filter((f) => /^(src|tests)\//.test(f.filename));
+  const code = files.filter((f) => /^(src|tests|web|e2e)\//.test(f.filename));
   const docs = files.filter((f) => f.filename.startsWith("docs/"));
   const decisionDocs = docs.filter((f) => !LEAD_DOCS.has(f.filename) && !isTaskStatusOnly(f));
   add("결정 문서 없음", decisionDocs.length === 0,
     decisionDocs.length ? `사람 확정이 필요한 문서: ${decisionDocs.map((f) => f.filename).join(", ")}` : "없음");
 
-  const other = files.filter((f) => !/^(src|tests|docs)\//.test(f.filename) && !human.includes(f));
+  const other = files.filter((f) => !/^(src|tests|web|e2e|docs)\//.test(f.filename) && !human.includes(f));
   add("알 수 없는 경로 없음", other.length === 0, other.length ? other.map((f) => f.filename).join(", ") : "없음");
 
   const lines = code.reduce((n, f) => n + f.additions + f.deletions, 0);
-  add("P2 크기", lines <= SIZE_LIMIT, `코드·테스트 ${lines}줄 / 한도 ${SIZE_LIMIT}줄`);
+  add("P2 크기", lines <= SIZE_LIMIT, `코드·테스트·화면 ${lines}줄 / 한도 ${SIZE_LIMIT}줄`);
 
   if (code.length > 0) {
     const teammate = pr.head.slice("agent/".length);
@@ -91,7 +99,15 @@ export function evaluate(pr, files, checks, taskTexts) {
     const touchesTests = code.some((f) => f.filename.startsWith("tests/"));
     add("P4 src면 tests 동반", !touchesSrc || touchesTests, touchesSrc ? `tests 변경 ${touchesTests ? "있음" : "없음"}` : "src 변경 없음");
 
-    const testRewrite = code.filter((f) => f.filename.startsWith("tests/") && (f.status === "removed" || (f.status !== "added" && f.deletions > 0)));
+    const touchesWeb = code.some((f) => f.filename.startsWith("web/"));
+    const touchesE2e = code.some((f) => f.filename.startsWith("e2e/"));
+    add("P5 화면이면 E2E 동반", !touchesWeb || touchesE2e, touchesWeb ? `e2e 변경 ${touchesE2e ? "있음" : "없음"}` : "화면 변경 없음");
+    if (UI_NEEDS_HUMAN) {
+      add("화면 변경은 사람 확인", !touchesWeb && !touchesE2e,
+        touchesWeb || touchesE2e ? "web/·e2e/ 변경 — CI 스크린샷을 사람이 보고 머지 (3.6단계 초기 정책)" : "화면 변경 없음");
+    }
+
+    const testRewrite = code.filter((f) => /^(tests|e2e)\//.test(f.filename) && (f.status === "removed" || (f.status !== "added" && f.deletions > 0)));
     add("기존 테스트 수정·삭제 없음", testRewrite.length === 0,
       testRewrite.length ? testRewrite.map((f) => `${f.filename} (${f.status}, -${f.deletions})`).join(", ") : "추가만 있음");
   }
